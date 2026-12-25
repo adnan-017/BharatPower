@@ -1,0 +1,87 @@
+name: BharatPower reports and Pages
+on:
+workflow_dispatch:
+inputs:
+refresh:
+description: Fetch the latest report before publishing
+type: boolean
+default: false
+schedule:
+- cron: '30 12 * * *' # 18:00 IST
+
+permissions:
+contents: read
+
+concurrency:
+group: grid-production
+cancel-in-progress: false
+
+jobs:
+reports:
+if: github.ref_name == github.event.repository.default_branch && github.event.repository.private == false
+runs-on: ubuntu-latest
+timeout-minutes: 40
+permissions:
+contents: write
+outputs:
+publish: ${{ steps.changes.outputs.publish }}
+steps:
+- uses: actions/checkout@v4
+with:
+ref: ${{ github.event.repository.default_branch }}
+- uses: actions/setup-python@v5
+with:
+python-version: '3.12'
+- run: python -m pip install -r requirements.txt
+- run: python archive.py unpack
+- name: Refresh the archive
+if: github.event_name == 'schedule' || inputs.refresh == true
+run: python refresh.py
+- name: Fill up to 14 older gaps per day
+if: github.event_name == 'schedule'
+run: python archive.py history 14
+- name: Validate before saving
+run: |
+python -m unittest discover -s tests
+node tests/dashboard.cjs
+for file in dist/.js; do node --check "$file"; done
+python archive.py pack
+python bundle.py
+unzip -tq dist/local.zip
+- id: changes
+name: Archive only validated data
+run: |
+git add -- archive
+changed=false
+if ! git diff --cached --quiet -- 'archive/.json'; then changed=true; fi
+if ! git diff --cached --quiet; then
+git config user.name 'github-actions[bot]'
+git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+git commit -m "Update CEA archive through $(python -c 'import json;print(json.load(open("dist/data/dates.json"))[-1])')"
+git push
+fi
+if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$changed" = false ]; then
+echo "publish=false" >> "$GITHUB_OUTPUT"
+exit 0
+fi
+echo "publish=true" >> "$GITHUB_OUTPUT"
+- uses: actions/upload-pages-artifact@v4
+if: steps.changes.outputs.publish == 'true'
+with:
+path: dist
+retention-days: 1
+
+deploy:
+needs: reports
+if: needs.reports.outputs.publish == 'true'
+runs-on: ubuntu-latest
+timeout-minutes: 10
+permissions:
+pages: write
+id-token: write
+environment:
+name: github-pages
+url: ${{ steps.deployment.outputs.page_url }}
+steps:
+- id: deployment
+uses: actions/deploy-pages@v5
