@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BharatPower — India's Power Landscape, Visualised.</title>
+    <meta name="application-name" content="BharatPower" />
+    <meta name="theme-color" content="#071528" />
+    <meta name="description" content="Explore India's electricity generation on an interactive map. Open 3D power stations and compare daily output, capacity, coal stocks and outages." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BharatPower" />
+    <meta property="og:title" content="BharatPower — India's Power Landscape, Visualised." />
+    <meta property="og:description" content="Explore India's electricity generation on an interactive map. Open 3D power stations and compare daily output, capacity, coal stocks and outages." />
+    <meta property="og:image" content="brand/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="BharatPower map of electricity generation across India" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BharatPower — India's Power Landscape, Visualised." />
+    <meta name="twitter:description" content="Explore India's electricity generation on an interactive map. Open 3D power stations and compare daily output, capacity, coal stocks and outages." />
+    <meta name="twitter:image" content="brand/share.png" />
+    <link rel="icon" type="image/svg+xml" href="brand/icon.svg" />
+    <link rel="apple-touch-icon" href="brand/apple.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #badbe4;
+        color: #15272d;
+        font:
+          14px Arial,
+          sans-serif;
+        --ac: #f45d22;
+        --line: #e1e6e5;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        border: none;
+        background: none;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        background: #eef2f2;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--ac);
+      }
+      header,
+      .row,
+      .brand,
+      .search,
+      .date,
+      nav,
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      header {
+        height: 74px;
+        padding: 0 2.1vw;
+        background: #fff;
+        position: relative;
+        z-index: 2;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        font-size: 24px;
+        letter-spacing: -1.1px;
+        font-weight: 750;
+      }
+      .brand svg {
+        background: var(--ac);
+        border-radius: 11px;
+        padding: 6px;
+        width: 37px;
+        height: 37px;
+        color: white;
+      }
+      .india {
+        font: bold 11px Arial;
+        letter-spacing: 1.4px;
+        border-left: 1px solid #ccd3d4;
+        padding: 5px 0 5px 15px;
+        margin-left: 6px;
+      }
+      .search,
+      .date,
+      .square,
+      select {
+        background: #f5f7f7;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-weight: 600;
+      }
+      .search {
+        width: min(36vw, 480px);
+        color: #657478;
+        font-weight: 400;
+      }
+      .search span {
+        margin-left: auto;
+        border: 1px solid #d5dede;
+        padding: 1px 6px;
+        border-radius: 4px;
+      }
+      .square {
+        display: grid;
+        place-items: center;
+        padding: 12px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        vertical-align: middle;
+        flex: none;
+      }
+      canvas {
+        position: fixed;
+        inset: 74px 0 0;
+        width: 100%;
+        height: calc(100% - 74px);
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      aside,
+      nav,
+      .tools,
+      dialog,
+      .tag {
+        box-shadow:
+          0 4px 16px #132e3915,
+          0 12px 45px #1b38481a;
+        background: #fff;
+        border-radius: 20px;
+      }
+      aside {
+        position: fixed;
+        top: 100px;
+        left: 2.1vw;
+        width: 344px;
+        padding: 23px;
+        max-height: calc(100dvh - 126px);
+        overflow: auto;
+        scrollbar-width: thin;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .muted,
+      small {
+        color: #657579;
+      }
+      small {
+        font-size: 12px;
+      }
+      .badge {
+        background: #fff0e7;
+        color: #be4816;
+        font-size: 11px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        padding: 6px 9px;
+        border-radius: 7px;
+        font-weight: bold;
+      }
+      .round,
+      nav button,
+      .tools button {
+        border-radius: 10px;
+        padding: 8px;
+        display: grid;
+        place-items: center;
+      }
+      .round {
+        padding: 5px;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+      }
+      h1,
+      h2 {
+        letter-spacing: -1px;
+        margin: 13px 0 6px;
+      }
+      h1 {
+        font-size: 29px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 23px;
+      }
+      .loc {
+        font-size: 14px;
+        color: #617178;
+        gap: 5px;
+      }
+      .loc svg {
+        width: 16px;
+      }
+      .block {
+        border-top: 1px solid var(--line);
+        margin-top: 19px;
+        padding-top: 18px;
+      }
+      .metric {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+        font-size: 13px;
+        color: #516166;
+      }
+      .metric svg {
+        color: #465e65;
+      }
+      .metric strong {
+        margin-left: auto;
+        color: #15272d;
+        font-size: 20px;
+        letter-spacing: -0.6px;
+      }
+      .metric small {
+        font-weight: 500;
+        letter-spacing: 0;
+      }
+      .big {
+        font-size: 38px;
+        letter-spacing: -1.8px;
+        font-weight: 700;
+        margin: 6px 0 12px;
+      }
+      .big span {
+        font-size: 17px;
+        letter-spacing: 0;
+        color: #56676c;
+      }
+      .big small {
+        letter-spacing: 0;
+        font-weight: 500;
+        float: right;
+        margin-top: 17px;
+      }
+      .chart {
+        height: 90px;
+        width: 100%;
+        overflow: visible;
+      }
+      .ticks {
+        display: flex;
+        justify-content: space-between;
+        color: #627477;
+        font-size: 11px;
+      }
+      .bar {
+        height: 6px;
+        background: #e9eeec;
+        border-radius: 5px;
+        margin: 10px 0 0;
+      }
+      .bar div {
+        height: 100%;
+        border-radius: 5px;
+        background: #168675;
+      }
+      .full {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        padding: 13px;
+        font-weight: bold;
+        justify-content: center;
+        margin-top: 20px;
+      }
+      .tools,
+      nav {
+        position: fixed;
+        padding: 6px;
+        gap: 3px;
+        border-radius: 15px;
+      }
+      .tools {
+        right: 24px;
+        top: 100px;
+        flex-direction: column;
+      }
+      nav {
+        bottom: 28px;
+        left: 62%;
+        transform: translateX(-50%);
+      }
+      nav button {
+        display: flex;
+        gap: 8px;
+        padding: 11px 15px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .active {
+        background: #162b31 !important;
+        color: white;
+      }
+      .foot {
+        position: fixed;
+        right: 18px;
+        bottom: 10px;
+        font-size: 11px;
+        background: #fffc;
+        border-radius: 6px;
+        padding: 5px 8px;
+      }
+      .tag {
+        pointer-events: none;
+        position: fixed;
+        transform: translate(-50%, -100%);
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: bold;
+        border-radius: 8px;
+        white-space: nowrap;
+      }
+      .tag:after,
+      .tag:before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        background: white;
+        top: 100%;
+        height: 32px;
+        width: 2px;
+      }
+      .tag:before {
+        width: 9px;
+        height: 9px;
+        top: calc(100% + 30px);
+        margin-left: -5px;
+        background: var(--ac);
+        border: 2px solid white;
+        border-radius: 50%;
+      }
+      dialog {
+        width: min(540px, 94vw);
+        border: none;
+        color: inherit;
+        padding: 24px;
+        max-height: 85dvh;
+      }
+      dialog::backdrop {
+        background: #122d3966;
+        backdrop-filter: blur(4px);
+      }
+      input {
+        padding: 13px;
+        background: #f3f6f6;
+        border-radius: 10px;
+        width: 100%;
+        margin: 17px 0 10px;
+        cursor: text;
+      }
+      select {
+        width: 48%;
+        padding: 10px;
+        font-size: 13px;
+      }
+      .list {
+        max-height: 45dvh;
+        overflow: auto;
+      }
+      .item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        text-align: left;
+        border-top: 1px solid var(--line);
+        padding: 14px 5px;
+        gap: 10px;
+      }
+      .item small {
+        display: block;
+        margin-top: 4px;
+      }
+      p {
+        line-height: 1.55;
+      }
+      a {
+        color: #087566;
+      }
+      .item b:last-child {
+        white-space: nowrap;
+      }
+      .hide {
+        display: none !important;
+      }
+      @media (max-width: 800px) {
+        header {
+          height: 60px;
+          padding: 0 12px;
+          gap: 6px;
+        }
+        .brand {
+          font-size: 19px;
+          gap: 6px;
+        }
+        .brand svg {
+          width: 31px;
+          height: 31px;
+        }
+        .india,
+        .search span,
+        .search b,
+        .foot,
+        .tag {
+          display: none;
+        }
+        .search {
+          width: auto;
+          margin-left: auto;
+        }
+        .date,
+        .square,
+        .search {
+          padding: 9px;
+          font-size: 12px;
+          gap: 5px;
+        }
+        header .row {
+          gap: 5px;
+        }
+        canvas {
+          top: 60px;
+          height: 55dvh;
+        }
+        .tools {
+          top: 74px;
+          right: 10px;
+          gap: 0;
+          padding: 3px;
+        }
+        .tools button {
+          padding: 7px;
+        }
+        aside {
+          left: 0;
+          top: 52dvh;
+          width: 100%;
+          height: 48dvh;
+          max-height: none;
+          border-radius: 22px 22px 0 0;
+          padding: 18px 22px 40px;
+        }
+        nav {
+          left: 50%;
+          bottom: calc(48dvh + 10px);
+          padding: 4px;
+        }
+        nav button {
+          font-size: 12px;
+          padding: 8px 11px;
+        }
+        .block {
+          padding-top: 14px;
+          margin-top: 14px;
+        }
+        h1 {
+          margin-top: 5px;
+          font-size: 24px;
+        }
+        .big {
+          font-size: 32px;
+        }
+        .chart {
+          height: 65px;
+        }
+        .metric {
+          margin-bottom: 12px;
+        }
+      }
+      @media (max-width: 380px) {
+        .date svg {
+          display: none;
+        }
+        .brand {
+          font-size: 16px;
+        }
+      }
+    </style>
+    <link rel="stylesheet" href="atlas.css" />
+
+  </head>
+  <body>
+    <main id="national">
+      <div id="world">
+        <svg
+          id="map"
+          viewBox="0 0 760 700"
+          aria-label="India power stations"
+        ></svg>
+        <div id="tip" hidden></div>
+      </div>
+      <div id="layers">
+        <button onclick="layer(0)">Output</button
+        ><button onclick="layer(1)">Coal days</button
+        ><button onclick="layer(2)">Outages</button>
+      </div>
+      <div id="mapTools">
+        <button onclick="magnify(1.3)" aria-label="Zoom in">+</button
+        ><button onclick="magnify(0.77)" aria-label="Zoom out">−</button
+        ><button onclick="magnify(0)" aria-label="Reset map">⌖</button>
+      </div>
+      <button id="featured"></button>
+      <section id="summary"></section>
+      <div id="timeline">
+        <button
+          id="playback"
+          onclick="playbackToggle()"
+          aria-label="Play or pause reports"
+        >
+          ▶
+        </button>
+        <div style="flex: 1">
+          <div id="legend"></div>
+          <input type="range" id="scrub" aria-label="Report date" />
+          <div class="row between">
+            <small id="first"></small
+            ><button id="current" onclick="calendar()"></button
+            ><small id="end"></small>
+          </div>
+        </div>
+      </div>
+    </main>
+    <canvas
+      id="scene"
+      aria-label="Illustrative power station. Drag to rotate, scroll or pinch to zoom."
+    ></canvas>
+    <div id="tags"></div>
+    <header>
+      <button
+        class="brand"
+        onclick="
+          section = 0;
+          home();
+          national.scrollTop = 0;
+        "
+        aria-label="BharatPower · India overview" title="BharatPower · India overview"
+      >
+        <img src="brand/mark.svg" alt="" width="42" height="42" />
+        <span class="identity"><span class="wordmark">Bharat<span>Power</span></span>
+          <span class="tagline">India's Power Landscape, Visualised.</span></span></button
+      ><button
+        class="home"
+        onclick="
+          section = 0;
+          home();
+          national.scrollTop = 0;
+        "
+      >
+        India map</button
+      ><button
+        class="search"
+        aria-label="Search stations or states"
+        onclick="browse()"
+      >
+        <i data-i="search"></i
+        ><b style="font-weight: 400">Search stations or states</b
+        ><span>/</span></button
+      ><button class="ask" aria-label="Ask BharatPower" onclick="ask()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 18 3 22V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H5Z"/><path d="M6 11h3l2-4 2.5 7 1.5-3h3"/></svg><span>Ask<span class="longName"> BharatPower</span></span></button
+      ><button class="more" onclick="menu()" aria-label="Explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <div class="row">
+        <button
+          aria-label="Select report date"
+          class="date"
+          onclick="calendar()"
+        >
+          <i data-i="calendar"></i><span id="dateLabel"></span></button
+        ><button class="square" aria-label="Data sources" onclick="about()">
+          <i data-i="info"></i>
+        </button>
+      </div>
+    </header>
+    <aside id="panel"></aside>
+    <div class="tools">
+      <button title="Zoom in" onclick="zoom(1.2)"><i data-i="plus"></i></button
+      ><button title="Zoom out" onclick="zoom(0.83)">
+        <i data-i="minus"></i></button
+      ><button title="Reset camera" onclick="resetView()">
+        <i data-i="reset"></i></button
+      ><button
+        title="Toggle labels"
+        id="labels"
+        onclick="
+          tags.hidden = !tags.hidden;
+          this.classList.toggle('active', !tags.hidden);
+          draw();
+        "
+      >
+        <i data-i="tag"></i></button
+      ><button
+        title="Pause or resume animation"
+        id="pauseBtn"
+        onclick="toggleMotion()"
+      >
+        <i data-i="pause"></i>
+      </button>
+    </div>
+    <nav>
+      <button id="pers" class="active" onclick="setMode(false)">
+        <i data-i="cube"></i>3D view</button
+      ><button id="plan" onclick="setMode(true)">
+        <i data-i="layers"></i>Top view</button
+      ><button onclick="browse()"><i data-i="list"></i>Stations</button>
+    </nav>
+    <button class="foot" onclick="about()">
+      Illustrative model · CEA data
+    </button>
+    <dialog id="modal"></dialog>
+    <script src="ui.js"></script>
+    <script src="model.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="atlas.js"></script>
+    <script src="insights.js"></script>
+  </body>
+</html>
